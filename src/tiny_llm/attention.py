@@ -9,7 +9,7 @@ def scaled_dot_product_attention_simple(
     scale: float | None = None,
     mask: mx.array | None = None,
 ) -> mx.array:
-    factor = 1 / math.sqrt(query.shape[-1]) if scale is None else scale
+    factor = mx.rsqrt(query.shape[-1]) if scale is None else scale
     scores = factor * (query @ key.swapaxes(-2,-1))
     if mask is not None:
         scores = scores + mask
@@ -26,8 +26,13 @@ class SimpleMultiHeadAttention:
         wv: mx.array,
         wo: mx.array,
     ):
-        pass
-
+        self.D = hidden_size//num_heads
+        self.H = num_heads
+        self.Q = wq
+        self.K = wk
+        self.V = wv
+        self.O = wo 
+        
     def __call__(
         self,
         query: mx.array,
@@ -35,9 +40,15 @@ class SimpleMultiHeadAttention:
         value: mx.array,
         mask: mx.array | None = None,
     ) -> mx.array:
-        pass
-
-
+        B,L = query.shape[0],query.shape[1]
+        Q = linear(query, self.Q).reshape(B,L,self.H,self.D).swapaxes(1,2) # shape = (B,H,L,D)
+        K = linear(key, self.K).reshape(B,L,self.H,self.D).swapaxes(1,2) # shape = (B,H,L,D)
+        V = linear(value, self.V).reshape(B,L,self.H,self.D).swapaxes(1,2) # shape = (B,H,L,D)
+        scale = mx.rsqrt(self.D)
+        attention = scaled_dot_product_attention_simple(Q, K, V, scale, mask).transpose(0,2,1,3).reshape(B,L,-1) # shape = (B,H,L,D)
+        output = linear(attention, self.O)
+        return output
+    
 def causal_mask(L: int, S: int, dtype: mx.Dtype) -> mx.array:
     pass
 
