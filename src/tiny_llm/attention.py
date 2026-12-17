@@ -28,26 +28,26 @@ class SimpleMultiHeadAttention:
     ):
         self.D = hidden_size//num_heads
         self.H = num_heads
-        self.Q = wq
-        self.K = wk
-        self.V = wv
-        self.O = wo 
+        self.wq = wq
+        self.wk = wk
+        self.wv = wv
+        self.wo = wo 
         
     def __call__(
         self,
-        query: mx.array,
+        query: mx.array, #B,L,D
         key: mx.array,
         value: mx.array,
         mask: mx.array | None = None,
     ) -> mx.array:
-        B,L = query.shape[0],query.shape[1]
-        Q = linear(query, self.Q).reshape(B,L,self.H,self.D).swapaxes(1,2) # shape = (B,H,L,D)
-        K = linear(key, self.K).reshape(B,L,self.H,self.D).swapaxes(1,2) # shape = (B,H,L,D)
-        V = linear(value, self.V).reshape(B,L,self.H,self.D).swapaxes(1,2) # shape = (B,H,L,D)
-        scale = mx.rsqrt(self.D)
-        attention = scaled_dot_product_attention_simple(Q, K, V, scale, mask).transpose(0,2,1,3).reshape(B,L,-1) # shape = (B,H,L,D)
-        output = linear(attention, self.O)
-        return output
+        B,L,_ = query.shape
+        sacle = mx.rsqrt(self.D)
+        q_proj = linear(query, self.wq).reshape(B, L, self.H, self.D).swapaxes(1,2) # B,H,L,self.D 
+        k_proj = linear(key, self.wk).reshape(B, L, self.H, self.D).swapaxes(1,2)
+        v_proj = linear(value, self.wv).reshape(B, L, self.H, self.D).swapaxes(1,2)
+        attention = scaled_dot_product_attention_simple(q_proj, k_proj, v_proj, sacle, mask).swapaxes(1,2).reshape(B,L,-1)
+        out_put = linear(attention, self.wo)
+        return out_put
     
 def causal_mask(L: int, S: int, dtype: mx.Dtype) -> mx.array:
     pass
